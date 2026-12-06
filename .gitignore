@@ -1,0 +1,20 @@
+# Ignorar todo por defecto
+*
+
+# Permitir recorrer subdirectorios (necesario para re-incluir carpetas)
+!*/
+
+# Archivos permitidos en la raiz
+!/.gitignore
+!/*.md
+!/*.ps1
+!/package.json
+!/package-lock.json
+
+# Carpetas permitidas (con todo su contenido)
+!/postman/**
+!/pruebas/**
+!/resultado/**
+
+# Excluir explicitamente configuration
+/configuration/
