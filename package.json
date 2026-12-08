@@ -1,0 +1,10 @@
+{
+  "name": "pagos-compartidos-herramientas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador del SRE y prueba de carga para el servicio de pagos compartidos",
+  "scripts": {
+    "sre": "node pruebas/sre-simulador/simulador.js",
+    "carga": "node pruebas/carga/carga.js 300 60"
+  }
+}
