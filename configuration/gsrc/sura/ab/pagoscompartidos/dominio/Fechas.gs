@@ -10,7 +10,7 @@ uses java.util.TimeZone
  * hilos: se crea uno por llamada.
  */
 class Fechas {
-  static final var ZONA : TimeZone = TimeZone.getTimeZone("America/Bogota")
+  public static final var ZONA : TimeZone = TimeZone.getTimeZone("America/Bogota")
   static final var FORMATO = "yyyy-MM-dd"
 
   private construct() {
@@ -28,6 +28,11 @@ class Fechas {
     } catch (e : java.text.ParseException) {
       return null
     }
+  }
+
+  /** Hoy a medianoche, hora de Colombia. */
+  static function hoy() : Date {
+    return parsear(formatear(new Date()))
   }
 
   static function formatear(fecha : Date) : String {

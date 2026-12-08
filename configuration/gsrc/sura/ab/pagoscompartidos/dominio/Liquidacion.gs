@@ -21,6 +21,8 @@ class Liquidacion {
   var _estadoPago : EstadoPago as EstadoPago
   var _referenciaCupon : String as ReferenciaCupon
   var _fechaLimiteCupon : Date as FechaLimiteCupon
+  var _intentosEmision : java.lang.Integer as IntentosEmision
+  var _proximoIntentoEmision : Date as ProximoIntentoEmision
   var _codigoIps : String as CodigoIps
   var _llaveIdempotencia : String as LlaveIdempotencia
   var _hashSolicitud : String as HashSolicitud
