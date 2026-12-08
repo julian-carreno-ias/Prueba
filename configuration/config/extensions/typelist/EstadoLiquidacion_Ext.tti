@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: estado de la liquidacion"
+  name="EstadoLiquidacion_Ext">
+  <typecode
+    code="VIGENTE"
+    desc="VIGENTE"
+    name="VIGENTE"/>
+  <typecode
+    code="RECHAZADA"
+    desc="RECHAZADA"
+    name="RECHAZADA"/>
+  <typecode
+    code="ANULADA"
+    desc="ANULADA"
+    name="ANULADA"/>
+</typelist>

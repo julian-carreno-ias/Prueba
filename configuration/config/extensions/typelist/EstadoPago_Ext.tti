@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: estado del pago del cupon"
+  name="EstadoPago_Ext">
+  <typecode
+    code="NO_APLICA"
+    desc="NO_APLICA"
+    name="NO_APLICA"/>
+  <typecode
+    code="PENDIENTE"
+    desc="PENDIENTE"
+    name="PENDIENTE"/>
+  <typecode
+    code="EMITIDO"
+    desc="EMITIDO"
+    name="EMITIDO"/>
+  <typecode
+    code="PAGADO"
+    desc="PAGADO"
+    name="PAGADO"/>
+  <typecode
+    code="VENCIDO"
+    desc="VENCIDO"
+    name="VENCIDO"/>
+</typelist>

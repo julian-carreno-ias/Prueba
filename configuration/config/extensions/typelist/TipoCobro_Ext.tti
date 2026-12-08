@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: tipo de pago compartido"
+  name="TipoCobro_Ext">
+  <typecode
+    code="CUOTA_MODERADORA"
+    desc="CUOTA_MODERADORA"
+    name="CUOTA_MODERADORA"/>
+  <typecode
+    code="COPAGO"
+    desc="COPAGO"
+    name="COPAGO"/>
+  <typecode
+    code="NINGUNO"
+    desc="NINGUNO"
+    name="NINGUNO"/>
+</typelist>

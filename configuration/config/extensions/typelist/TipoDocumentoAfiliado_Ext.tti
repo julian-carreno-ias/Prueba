@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: tipo de documento del afiliado"
+  name="TipoDocumentoAfiliado_Ext">
+  <typecode
+    code="CC"
+    desc="CC"
+    name="CC"/>
+  <typecode
+    code="TI"
+    desc="TI"
+    name="TI"/>
+  <typecode
+    code="CE"
+    desc="CE"
+    name="CE"/>
+  <typecode
+    code="PA"
+    desc="PA"
+    name="PA"/>
+  <typecode
+    code="RC"
+    desc="RC"
+    name="RC"/>
+</typelist>

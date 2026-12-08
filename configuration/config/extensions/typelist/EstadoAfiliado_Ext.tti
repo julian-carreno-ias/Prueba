@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: estado del afiliado"
+  name="EstadoAfiliado_Ext">
+  <typecode
+    code="ACTIVO"
+    desc="ACTIVO"
+    name="ACTIVO"/>
+  <typecode
+    code="SUSPENDIDO"
+    desc="SUSPENDIDO"
+    name="SUSPENDIDO"/>
+  <typecode
+    code="RETIRADO"
+    desc="RETIRADO"
+    name="RETIRADO"/>
+</typelist>

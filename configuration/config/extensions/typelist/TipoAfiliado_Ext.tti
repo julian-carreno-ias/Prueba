@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: tipo de afiliado"
+  name="TipoAfiliado_Ext">
+  <typecode
+    code="COTIZANTE"
+    desc="COTIZANTE"
+    name="COTIZANTE"/>
+  <typecode
+    code="BENEFICIARIO"
+    desc="BENEFICIARIO"
+    name="BENEFICIARIO"/>
+</typelist>

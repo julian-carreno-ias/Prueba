@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<!-- Pagos compartidos: afiliado del plan de salud. El id de negocio (AF-01) se guarda en PublicID. -->
+<entity
+  xmlns="http://guidewire.com/datamodel"
+  desc="Afiliado del plan de salud (cotizante o beneficiario)"
+  entity="Afiliado_Ext"
+  extendable="false"
+  table="afiliado_ext"
+  type="editable">
+  <typekey
+    desc="Tipo de documento: CC, TI, etc."
+    name="TipoDocumento"
+    nullok="false"
+    typelist="TipoDocumentoAfiliado_Ext"/>
+  <column
+    desc="Numero de documento. Dato sensible (Ley 1581): nunca se registra en logs"
+    name="NumeroDocumento"
+    nullok="false"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="20"/>
+  </column>
+  <column
+    desc="Nombre completo. Dato personal: nunca se registra en logs"
+    name="Nombre"
+    nullok="false"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="100"/>
+  </column>
+  <typekey
+    name="Tipo"
+    nullok="false"
+    typelist="TipoAfiliado_Ext"/>
+  <column
+    desc="Id de negocio (PublicID) del cotizante del grupo familiar; nulo si es cotizante. No es foreignkey: Guidewire no admite referencias ciclicas a la misma entidad"
+    name="CotizanteId"
+    nullok="true"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="20"/>
+  </column>
+  <typekey
+    desc="Rango propio. Para liquidar se usa el del cotizante"
+    name="Rango"
+    nullok="false"
+    typelist="RangoSalarial_Ext"/>
+  <typekey
+    name="Estado"
+    nullok="false"
+    typelist="EstadoAfiliado_Ext"/>
+  <column
+    desc="Se incrementa en cada liquidacion: serializa liquidaciones concurrentes del mismo afiliado (topes)"
+    name="ContadorLiquidaciones"
+    nullok="true"
+    type="integer"/>
+</entity>

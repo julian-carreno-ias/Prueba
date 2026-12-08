@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: rango salarial del cotizante"
+  name="RangoSalarial_Ext">
+  <typecode
+    code="A"
+    desc="A"
+    name="A"/>
+  <typecode
+    code="B"
+    desc="B"
+    name="B"/>
+  <typecode
+    code="C"
+    desc="C"
+    name="C"/>
+</typelist>

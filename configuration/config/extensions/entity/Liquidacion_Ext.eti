@@ -1,0 +1,142 @@
+<?xml version="1.0"?>
+<!-- Pagos compartidos: liquidacion de cuota moderadora o copago. El id de negocio (LQ-0001) se guarda en PublicID. -->
+<entity
+  xmlns="http://guidewire.com/datamodel"
+  desc="Liquidacion del pago compartido de un servicio"
+  entity="Liquidacion_Ext"
+  extendable="false"
+  table="liquidacion_ext"
+  type="editable">
+  <foreignkey
+    fkentity="Afiliado_Ext"
+    name="Afiliado"
+    nullok="false"/>
+  <column
+    desc="Evento (atencion) asignado por la IPS"
+    name="EventoId"
+    nullok="false"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="40"/>
+  </column>
+  <foreignkey
+    fkentity="ServicioSalud_Ext"
+    name="Servicio"
+    nullok="false"/>
+  <column
+    name="Cantidad"
+    nullok="false"
+    type="integer"/>
+  <column
+    name="FechaServicio"
+    nullok="false"
+    type="dateonly"/>
+  <column
+    desc="Tarifa por cantidad, en pesos"
+    name="ValorServicio"
+    nullok="false"
+    type="integer"/>
+  <typekey
+    name="TipoCobro"
+    nullok="false"
+    typelist="TipoCobro_Ext"/>
+  <column
+    desc="Pago compartido a cargo del afiliado, en pesos truncados"
+    name="ValorCobro"
+    nullok="false"
+    type="integer"/>
+  <typekey
+    name="Estado"
+    nullok="false"
+    typelist="EstadoLiquidacion_Ext"/>
+  <typekey
+    name="MotivoRechazo"
+    nullok="true"
+    typelist="MotivoRechazo_Ext"/>
+  <typekey
+    name="EstadoPago"
+    nullok="false"
+    typelist="EstadoPago_Ext"/>
+  <column
+    desc="Referencia del cupon SRE: SIEMPRE texto de 12 digitos (ver INCIDENTE.md)"
+    name="ReferenciaCupon"
+    nullok="true"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="12"/>
+  </column>
+  <column
+    name="FechaLimiteCupon"
+    nullok="true"
+    type="dateonly"/>
+  <column
+    desc="IPS que solicito la liquidacion"
+    name="CodigoIps"
+    nullok="true"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="20"/>
+  </column>
+  <column
+    desc="Idempotency-Key enviada por el portal (UUID)"
+    name="LlaveIdempotencia"
+    nullok="true"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="36"/>
+  </column>
+  <column
+    desc="SHA-256 del cuerpo de la solicitud: detecta reuso de la llave con otro cuerpo"
+    name="HashSolicitud"
+    nullok="true"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="64"/>
+  </column>
+  <index
+    desc="Busqueda de notificaciones SRE por referencia (texto, nunca numero)"
+    name="liq_ref_ux"
+    unique="true">
+    <indexcol
+      keyposition="1"
+      name="ReferenciaCupon"/>
+  </index>
+  <index
+    desc="Idempotencia: una sola liquidacion por llave e IPS, entre todas las instancias"
+    name="liq_idem_ux"
+    unique="true">
+    <indexcol
+      keyposition="1"
+      name="CodigoIps"/>
+    <indexcol
+      keyposition="2"
+      name="LlaveIdempotencia"/>
+  </index>
+  <index
+    desc="Tope anual: copagos del afiliado por rango de fechas"
+    name="liq_afi_fecha_ix"
+    unique="false">
+    <indexcol
+      keyposition="1"
+      name="Afiliado"/>
+    <indexcol
+      keyposition="2"
+      name="FechaServicio"/>
+  </index>
+  <index
+    desc="Tope por evento: copagos del afiliado en un evento"
+    name="liq_afi_evento_ix"
+    unique="false">
+    <indexcol
+      keyposition="1"
+      name="Afiliado"/>
+    <indexcol
+      keyposition="2"
+      name="EventoId"/>
+  </index>
+</entity>

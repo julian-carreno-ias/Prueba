@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!-- Pagos compartidos: catalogo de servicios con su tarifa vigente. -->
+<entity
+  xmlns="http://guidewire.com/datamodel"
+  desc="Servicio de salud del catalogo con su tarifa en pesos"
+  entity="ServicioSalud_Ext"
+  extendable="false"
+  table="serviciosalud_ext"
+  type="editable">
+  <column
+    desc="Codigo del servicio (CUPS)"
+    name="Codigo"
+    nullok="false"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="10"/>
+  </column>
+  <column
+    name="Nombre"
+    nullok="false"
+    type="varchar">
+    <columnParam
+      name="size"
+      value="120"/>
+  </column>
+  <typekey
+    name="Tipo"
+    nullok="false"
+    typelist="TipoServicio_Ext"/>
+  <column
+    desc="Tarifa unitaria en pesos enteros"
+    name="Valor"
+    nullok="false"
+    type="integer"/>
+  <index
+    desc="Busqueda del servicio por codigo"
+    name="serv_codigo_ux"
+    unique="true">
+    <indexcol
+      keyposition="1"
+      name="Codigo"/>
+  </index>
+</entity>

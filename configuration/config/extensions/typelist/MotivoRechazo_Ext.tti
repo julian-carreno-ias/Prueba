@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<typelist
+  xmlns="http://guidewire.com/typelists"
+  desc="Pagos compartidos: motivo de rechazo de la liquidacion"
+  name="MotivoRechazo_Ext">
+  <typecode
+    code="SIN_COBERTURA"
+    desc="SIN_COBERTURA"
+    name="SIN_COBERTURA"/>
+</typelist>
