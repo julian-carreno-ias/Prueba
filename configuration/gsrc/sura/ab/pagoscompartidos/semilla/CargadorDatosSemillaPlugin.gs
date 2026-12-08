@@ -6,6 +6,8 @@ uses gw.api.startable.IStartablePlugin
 uses gw.api.startable.StartablePluginCallbackHandler
 uses gw.api.startable.StartablePluginState
 uses java.util.HashMap
+uses sura.ab.pagoscompartidos.config.Componentes
+uses sura.ab.pagoscompartidos.seguridad.CifradorCampos
 uses sura.suite.gw.log.util.LoggerFactory
 
 /**
@@ -21,7 +23,7 @@ class CargadorDatosSemillaPlugin implements IStartablePlugin {
     _estado = StartablePluginState.Started
     callbackHandler.execute(\ -> {
       try {
-        cargarSiFalta()
+        cargarSiFalta(Componentes.cifrador())
       } catch (e : java.lang.Exception) {
         // Sin el mensaje: podria contener datos de las filas.
         LoggerFactory.getIntegrationLogger().warn("pagoscompartidos: semilla no cargada (" + e.Class.Name + ")")
@@ -37,7 +39,8 @@ class CargadorDatosSemillaPlugin implements IStartablePlugin {
     return _estado
   }
 
-  function cargarSiFalta() {
+  /** Documento y nombre se guardan cifrados (Ley 1581). */
+  function cargarSiFalta(cifrador : CifradorCampos) {
     if (not Query.make(Afiliado_Ext).select().Empty) {
       return
     }
@@ -58,8 +61,8 @@ class CargadorDatosSemillaPlugin implements IStartablePlugin {
         var e = new Afiliado_Ext(bundle)
         e.PublicID = a.Id
         e.TipoDocumento = TipoDocumentoAfiliado_Ext.get(a.TipoDocumento)
-        e.NumeroDocumento = a.NumeroDocumento
-        e.Nombre = a.Nombre
+        e.NumeroDocumento = cifrador.cifrar(a.NumeroDocumento)
+        e.Nombre = cifrador.cifrar(a.Nombre)
         e.Tipo = TipoAfiliado_Ext.get(a.Tipo.name())
         e.Rango = RangoSalarial_Ext.get(a.Rango.name())
         e.Estado = EstadoAfiliado_Ext.get(a.Estado.name())
