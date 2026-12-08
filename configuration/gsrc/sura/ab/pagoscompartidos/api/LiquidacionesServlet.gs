@@ -6,9 +6,8 @@ uses java.lang.System
 uses javax.servlet.http.HttpServletRequest
 uses javax.servlet.http.HttpServletResponse
 uses sura.ab.pagoscompartidos.config.ConfiguracionPagosCompartidos
-uses sura.ab.pagoscompartidos.persistencia.RepositorioGuidewire
+uses sura.ab.pagoscompartidos.config.Componentes
 uses sura.ab.pagoscompartidos.seguridad.ValidadorTokenPortal
-uses sura.ab.pagoscompartidos.servicio.LiquidacionService
 uses sura.ab.pagoscompartidos.servicio.ResultadoLiquidar
 uses sura.suite.gw.log.util.LoggerFactory
 
@@ -21,8 +20,6 @@ uses sura.suite.gw.log.util.LoggerFactory
 class LiquidacionesServlet extends GosuServlet {
   static final var LOG = LoggerFactory.getIntegrationLogger()
   static final var PREFIJO_ID = "/liquidaciones/"
-
-  var _servicio = new LiquidacionService(new RepositorioGuidewire())
 
   protected override function service(req : HttpServletRequest, resp : HttpServletResponse) {
     var inicio = System.currentTimeMillis()
@@ -58,7 +55,7 @@ class LiquidacionesServlet extends GosuServlet {
       return
     }
 
-    var resultado = _servicio.liquidar(validacion.Solicitud)
+    var resultado = Componentes.liquidacionService().liquidar(validacion.Solicitud)
     var tipo = resultado.TipoResultado
     if (tipo == ResultadoLiquidar.Tipo.CREADA or tipo == ResultadoLiquidar.Tipo.REPETIDA) {
       var l = resultado.Liquidacion
@@ -78,7 +75,7 @@ class LiquidacionesServlet extends GosuServlet {
   }
 
   private function consultar(id : String, resp : HttpServletResponse) {
-    var l = _servicio.consultar(id)
+    var l = Componentes.liquidacionService().consultar(id)
     if (l == null) {
       Http.error(resp, 404, "LIQUIDACION_NO_ENCONTRADA")
       return

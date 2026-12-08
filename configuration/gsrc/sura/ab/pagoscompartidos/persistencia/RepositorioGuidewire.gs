@@ -4,6 +4,9 @@ uses gw.api.database.Query
 uses gw.api.database.Restriction
 uses gw.transaction.Transaction
 uses java.lang.Exception
+uses java.util.ArrayList
+uses java.util.Date
+uses java.util.List
 uses sura.ab.pagoscompartidos.dominio.Afiliado
 uses sura.ab.pagoscompartidos.dominio.EstadoAfiliado
 uses sura.ab.pagoscompartidos.dominio.EstadoLiquidacion
@@ -17,6 +20,7 @@ uses sura.ab.pagoscompartidos.dominio.TipoAfiliado
 uses sura.ab.pagoscompartidos.dominio.TipoCobro
 uses sura.ab.pagoscompartidos.dominio.TipoServicio
 uses sura.ab.pagoscompartidos.dominio.TransicionEstadoPago
+uses sura.ab.pagoscompartidos.seguridad.CifradorCampos
 uses sura.ab.pagoscompartidos.servicio.RepositorioPagosCompartidos
 
 /**
@@ -25,18 +29,29 @@ uses sura.ab.pagoscompartidos.servicio.RepositorioPagosCompartidos
  * Concurrencia (3 instancias sin afinidad): las escrituras usan el bloqueo optimista de
  * Guidewire (BeanVersion). Si dos transacciones modifican la misma fila, la segunda falla al
  * confirmar y se reintenta leyendo el estado nuevo.
+ *
+ * Documento y nombre del afiliado se guardan cifrados (CifradorCampos) y se descifran al leer.
  */
 class RepositorioGuidewire implements RepositorioPagosCompartidos {
   static final var USUARIO_SISTEMA = "su"
   static final var MAX_INTENTOS = 3
   /** Maximo 26 caracteres (SequenceKey de Guidewire). */
   static final var SECUENCIA_LIQUIDACION = "PagoCompartidoLiq"
+  static final var SECUENCIA_REFERENCIA = "PagoCompartidoRef"
   /** Las filas semilla usan LQ-0001..LQ-0007; los ids nuevos arrancan despues. */
   static final var PRIMER_ID = 1000
+  /** Referencias: "41" + 10 digitos. Arranca por encima de las referencias de la semilla. */
+  static final var PRIMERA_REFERENCIA = 500000000
+
+  var _cifrador : CifradorCampos
+
+  construct(cifrador : CifradorCampos) {
+    _cifrador = cifrador
+  }
 
   override function buscarAfiliado(id : String) : Afiliado {
     var e = entidadAfiliado(id)
-    return e == null ? null : aAfiliado(e)
+    return e == null ? null : aAfiliado(e, true)
   }
 
   override function buscarServicio(codigo : String) : Servicio {
@@ -61,6 +76,15 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
     // referencia es String: el bind es VARCHAR2 y usa el indice unico liq_ref_ux.
     var e = Query.make(Liquidacion_Ext).compare("ReferenciaCupon", Equals, referencia).select().AtMostOneRow
     return e == null ? null : aLiquidacion(e)
+  }
+
+  /** Secuencia de base de datos: unica entre las 3 instancias, siempre 12 digitos. */
+  override function siguienteReferenciaCupon() : String {
+    var numero = gw.api.system.database.SequenceUtil.next(PRIMERA_REFERENCIA, SECUENCIA_REFERENCIA) as String
+    while (numero.length() < 10) {
+      numero = "0" + numero
+    }
+    return "41" + numero
   }
 
   override function registrarLiquidacion(afiliadoId : String, eventoId : String, anio : int,
@@ -91,6 +115,10 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
           e.Estado = EstadoLiquidacion_Ext.get(nueva.Estado.name())
           e.MotivoRechazo = nueva.MotivoRechazo == null ? null : MotivoRechazo_Ext.get(nueva.MotivoRechazo.name())
           e.EstadoPago = EstadoPago_Ext.get(nueva.EstadoPago.name())
+          e.ReferenciaCupon = nueva.ReferenciaCupon
+          e.FechaLimiteCupon = nueva.FechaLimiteCupon
+          e.ProximoIntentoEmision = nueva.ProximoIntentoEmision
+          e.IntentosEmision = 0
           e.CodigoIps = nueva.CodigoIps
           e.LlaveIdempotencia = nueva.LlaveIdempotencia
           e.HashSolicitud = nueva.HashSolicitud
@@ -125,6 +153,8 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
           resultado = TransicionEstadoPago.siguiente(EstadoPago.valueOf(e.EstadoPago.Code), notificado)
           if (resultado != null) {
             e.EstadoPago = EstadoPago_Ext.get(resultado.name())
+            // Con PAGADO o VENCIDO el SRE ya tiene el cupon: no hay nada que reintentar.
+            e.ProximoIntentoEmision = null
           }
         }, USUARIO_SISTEMA)
         return resultado
@@ -135,6 +165,63 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
         intento++
       }
     }
+  }
+
+  /** PENDIENTE -> EMITIDO solo si sigue PENDIENTE (una notificacion pudo llegar antes). */
+  override function marcarCuponEmitido(liquidacionId : String) : boolean {
+    var cambiado = false
+    try {
+      Transaction.runWithNewBundle(\ bundle -> {
+        var e = bundle.add(entidadLiquidacion(liquidacionId))
+        if (e.EstadoPago == EstadoPago_Ext.TC_PENDIENTE) {
+          e.EstadoPago = EstadoPago_Ext.TC_EMITIDO
+          e.ProximoIntentoEmision = null
+          cambiado = true
+        }
+      }, USUARIO_SISTEMA)
+    } catch (ex : Exception) {
+      // Conflicto con una notificacion concurrente: gana el estado que ella dejo.
+      cambiado = false
+    }
+    return cambiado
+  }
+
+  override function programarReintento(liquidacionId : String, intentos : int, proximo : Date) {
+    Transaction.runWithNewBundle(\ bundle -> {
+      var e = bundle.add(entidadLiquidacion(liquidacionId))
+      if (e.EstadoPago == EstadoPago_Ext.TC_PENDIENTE) {
+        e.IntentosEmision = intentos
+        e.ProximoIntentoEmision = proximo
+      }
+    }, USUARIO_SISTEMA)
+  }
+
+  /**
+   * Reserva hasta 'limite' emisiones vencidas: cada una se aplaza 2 minutos en su propia
+   * transaccion. Si otra instancia la reservo primero, la confirmacion falla por version y se
+   * omite: dos instancias no emiten la misma a la vez (y si pasara, el SRE responde 409).
+   */
+  override function reservarEmisionesPendientes(ahora : Date, limite : int) : List<Liquidacion> {
+    var reservadas = new ArrayList<Liquidacion>()
+    var candidatas = Query.make(Liquidacion_Ext)
+        .compare("ProximoIntentoEmision", LessThanOrEquals, ahora)
+        .compare("EstadoPago", Equals, EstadoPago_Ext.TC_PENDIENTE)
+        .select()
+    for (c in candidatas) {
+      if (reservadas.size() >= limite) {
+        break
+      }
+      try {
+        Transaction.runWithNewBundle(\ bundle -> {
+          var e = bundle.add(c)
+          e.ProximoIntentoEmision = new Date(ahora.Time + 120000)
+        }, USUARIO_SISTEMA)
+        reservadas.add(buscarLiquidacion(c.PublicID))
+      } catch (ex : Exception) {
+        // Reservada por otra instancia.
+      }
+    }
+    return reservadas
   }
 
   // ---- consultas ----
@@ -187,10 +274,11 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
 
   // ---- conversion entidad -> dominio ----
 
-  private function aAfiliado(e : Afiliado_Ext) : Afiliado {
-    var cotizante = e.CotizanteId == null ? null : buscarAfiliado(e.CotizanteId)
-    return new Afiliado(e.PublicID, e.TipoDocumento.Code, e.NumeroDocumento, e.Nombre,
-        TipoAfiliado.valueOf(e.Tipo.Code), RangoSalarial.valueOf(e.Rango.Code),
+  private function aAfiliado(e : Afiliado_Ext, conCotizante : boolean) : Afiliado {
+    // Un solo nivel: el cotizante de un cotizante no se resuelve (evita ciclos con datos malos).
+    var cotizante = (conCotizante and e.CotizanteId != null) ? aAfiliado(entidadAfiliado(e.CotizanteId), false) : null
+    return new Afiliado(e.PublicID, e.TipoDocumento.Code, _cifrador.descifrar(e.NumeroDocumento),
+        _cifrador.descifrar(e.Nombre), TipoAfiliado.valueOf(e.Tipo.Code), RangoSalarial.valueOf(e.Rango.Code),
         EstadoAfiliado.valueOf(e.Estado.Code), cotizante)
   }
 
@@ -210,6 +298,8 @@ class RepositorioGuidewire implements RepositorioPagosCompartidos {
     l.EstadoPago = EstadoPago.valueOf(e.EstadoPago.Code)
     l.ReferenciaCupon = e.ReferenciaCupon
     l.FechaLimiteCupon = e.FechaLimiteCupon
+    l.IntentosEmision = e.IntentosEmision
+    l.ProximoIntentoEmision = e.ProximoIntentoEmision
     l.CodigoIps = e.CodigoIps
     l.LlaveIdempotencia = e.LlaveIdempotencia
     l.HashSolicitud = e.HashSolicitud

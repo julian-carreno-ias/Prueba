@@ -7,9 +7,8 @@ uses java.util.LinkedHashMap
 uses javax.servlet.http.HttpServletRequest
 uses javax.servlet.http.HttpServletResponse
 uses sura.ab.pagoscompartidos.config.ConfiguracionPagosCompartidos
-uses sura.ab.pagoscompartidos.persistencia.RepositorioGuidewire
+uses sura.ab.pagoscompartidos.config.Componentes
 uses sura.ab.pagoscompartidos.seguridad.FirmaSre
-uses sura.ab.pagoscompartidos.servicio.NotificacionService
 uses sura.suite.gw.log.util.LoggerFactory
 
 /**
@@ -22,8 +21,6 @@ uses sura.suite.gw.log.util.LoggerFactory
 @Servlet(\ path : String -> path == "/recaudo/notificaciones")
 class NotificacionesSreServlet extends GosuServlet {
   static final var LOG = LoggerFactory.getIntegrationLogger()
-
-  var _servicio = new NotificacionService(new RepositorioGuidewire())
 
   protected override function service(req : HttpServletRequest, resp : HttpServletResponse) {
     var inicio = System.currentTimeMillis()
@@ -52,7 +49,7 @@ class NotificacionesSreServlet extends GosuServlet {
         return
       }
 
-      var resultado = _servicio.registrar(n.Referencia, n.Estado)
+      var resultado = Componentes.notificacionService().registrar(n.Referencia, n.Estado)
       // La referencia del cupon no es dato sensible (no identifica a la persona sin la base).
       LOG.info("pagoscompartidos notificacion referencia=" + n.Referencia + " estado=" + n.Estado
           + " resultado=" + resultado + " dur_ms=" + (System.currentTimeMillis() - inicio))

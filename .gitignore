@@ -32,6 +32,7 @@
 !/configuration/config/extensions/typelist/MotivoRechazo_Ext.tti
 !/configuration/config/extensions/typelist/TipoDocumentoAfiliado_Ext.tti
 !/configuration/config/plugin/registry/PagosCompartidosSemillaPlugin.gwp
+!/configuration/config/plugin/registry/PagosCompartidosReintentoPlugin.gwp
 !/configuration/config/servlet/servlets.xml
 
 # Nunca versionar artefactos de compilacion

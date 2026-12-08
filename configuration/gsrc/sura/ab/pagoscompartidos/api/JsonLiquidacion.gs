@@ -3,6 +3,7 @@ package sura.ab.pagoscompartidos.api
 uses com.google.gson.GsonBuilder
 uses java.util.LinkedHashMap
 uses java.util.Map
+uses sura.ab.pagoscompartidos.dominio.EstadoPago
 uses sura.ab.pagoscompartidos.dominio.Fechas
 uses sura.ab.pagoscompartidos.dominio.Liquidacion
 
@@ -38,7 +39,8 @@ class JsonLiquidacion {
   }
 
   private static function cupon(l : Liquidacion) : Map<String, Object> {
-    if (l.ReferenciaCupon == null) {
+    // Solo se muestra un cupon que existe en el SRE: con PENDIENTE la IPS aun no puede cobrarlo.
+    if (l.ReferenciaCupon == null or l.EstadoPago == EstadoPago.PENDIENTE or l.EstadoPago == EstadoPago.NO_APLICA) {
       return null
     }
     var c = new LinkedHashMap<String, Object>()

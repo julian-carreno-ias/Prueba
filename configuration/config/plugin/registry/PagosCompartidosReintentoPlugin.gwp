@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<plugin
+  interface="IStartablePlugin"
+  name="PagosCompartidosReintentoPlugin">
+  <plugin-gosu
+    gosuclass="sura.ab.pagoscompartidos.integracion.ReintentoCuponesPlugin"/>
+</plugin>
