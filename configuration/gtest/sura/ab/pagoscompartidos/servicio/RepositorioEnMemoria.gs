@@ -1,6 +1,7 @@
 package sura.ab.pagoscompartidos.servicio
 
 uses java.util.ArrayList
+uses java.util.Date
 uses java.util.List
 uses sura.ab.pagoscompartidos.dominio.Afiliado
 uses sura.ab.pagoscompartidos.dominio.EstadoPago
@@ -84,5 +85,41 @@ class RepositorioEnMemoria implements RepositorioPagosCompartidos {
 
   function cantidad() : int {
     return _liquidaciones.size()
+  }
+
+  var _referencias = 0
+
+  override function siguienteReferenciaCupon() : String {
+    _referencias++
+    return "4105" + String.valueOf(10000000 + _referencias)
+  }
+
+  override function marcarCuponEmitido(liquidacionId : String) : boolean {
+    var l = buscarLiquidacion(liquidacionId)
+    if (l.EstadoPago != EstadoPago.PENDIENTE) {
+      return false
+    }
+    l.EstadoPago = EstadoPago.EMITIDO
+    l.ProximoIntentoEmision = null
+    return true
+  }
+
+  override function programarReintento(liquidacionId : String, intentos : int, proximo : Date) {
+    var l = buscarLiquidacion(liquidacionId)
+    if (l.EstadoPago == EstadoPago.PENDIENTE) {
+      l.IntentosEmision = intentos
+      l.ProximoIntentoEmision = proximo
+    }
+  }
+
+  override function reservarEmisionesPendientes(ahora : Date, limite : int) : List<Liquidacion> {
+    var vencidas = new java.util.ArrayList<Liquidacion>()
+    for (l in _liquidaciones) {
+      if (vencidas.size() < limite and l.EstadoPago == EstadoPago.PENDIENTE and l.ProximoIntentoEmision != null
+          and not l.ProximoIntentoEmision.after(ahora)) {
+        vencidas.add(l)
+      }
+    }
+    return vencidas
   }
 }

@@ -6,6 +6,7 @@ uses java.util.UUID
 uses sura.ab.pagoscompartidos.dominio.EstadoPago
 uses sura.ab.pagoscompartidos.dominio.Fechas
 uses sura.ab.pagoscompartidos.semilla.CargadorDatosSemillaPlugin
+uses sura.ab.pagoscompartidos.seguridad.CifradorCampos
 uses sura.ab.pagoscompartidos.servicio.LiquidacionService
 uses sura.ab.pagoscompartidos.servicio.NotificacionService
 uses sura.ab.pagoscompartidos.servicio.ResultadoLiquidar
@@ -20,8 +21,9 @@ class RepositorioGuidewireTest extends TestBase {
 
   override function beforeMethod() {
     super.beforeMethod()
-    new CargadorDatosSemillaPlugin().cargarSiFalta()
-    _repo = new RepositorioGuidewire()
+    var cifrador = new CifradorCampos("llave-de-prueba-de-integracion")
+    new CargadorDatosSemillaPlugin().cargarSiFalta(cifrador)
+    _repo = new RepositorioGuidewire(cifrador)
   }
 
   function testLeeLaSemilla() {
@@ -42,6 +44,19 @@ class RepositorioGuidewireTest extends TestBase {
     var repetida = servicio.liquidar(s)
     assertEquals(ResultadoLiquidar.Tipo.REPETIDA, repetida.TipoResultado)
     assertEquals(r.Liquidacion.Id, repetida.Liquidacion.Id)
+  }
+
+  function testDocumentoYNombreSeGuardanCifrados() {
+    var e = gw.api.database.Query.make(Afiliado_Ext).compare("PublicID", Equals, "AF-01").select().AtMostOneRow
+    assertTrue(e.NumeroDocumento.startsWith("v1:"))
+    assertFalse(e.NumeroDocumento.contains("52114877"))
+    assertEquals("52114877", _repo.buscarAfiliado("AF-01").NumeroDocumento)
+  }
+
+  function testLiquidacionConCopagoRecibeReferenciaDe12Digitos() {
+    var r = new LiquidacionService(_repo).liquidar(solicitud("AF-03", "903841", "EV-REF-" + UUID.randomUUID().toString().substring(0, 8)))
+    assertTrue(r.Liquidacion.ReferenciaCupon.matches("[0-9]{12}"))
+    assertEquals(r.Liquidacion.Id, _repo.buscarPorReferencia(r.Liquidacion.ReferenciaCupon).Id)
   }
 
   function testNotificacionVencidoNoCambiaUnPagado() {
