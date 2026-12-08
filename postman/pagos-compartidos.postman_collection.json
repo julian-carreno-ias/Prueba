@@ -1,0 +1,261 @@
+{
+  "info": {
+    "name": "Pagos compartidos - Parte 1",
+    "description": "Pruebas manuales del servicio de pagos compartidos. Levantar antes el servidor con .\\iniciar-servicio.ps1. Ejecutar en orden (Run collection): las peticiones 02 y 03 reutilizan la Idempotency-Key de la 01.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8280/ab/service" },
+    { "key": "token", "value": "token-portal-local" },
+    { "key": "sreSecreto", "value": "secreto-sre-local" },
+    { "key": "idemKey", "value": "" },
+    { "key": "liquidacionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Liquidar copago AF-07 (genera Idempotency-Key)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('idemKey', pm.variables.replaceIn('{{$guid}}'));"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "const r = pm.response.json();",
+            "pm.collectionVariables.set('liquidacionId', r.id);",
+            "pm.test('copago VIGENTE', () => { pm.expect(r.estado).to.eql('VIGENTE'); pm.expect(r.tipoCobro).to.eql('COPAGO'); });",
+            "// La primera vez da 1000 (saldo del tope anual de AF-07 en 2026); en corridas siguientes da 0 porque el tope ya se alcanzo.",
+            "pm.test('valorCobro es el saldo del tope anual (1000, o 0 si ya se corrio antes)', () => pm.expect([1000, 0]).to.include(r.valorCobro));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idemKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-07\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 1,\n  \"eventoId\": \"EV-9001\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "02 Reintento con la misma llave -> misma liquidacion",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "pm.test('mismo id que la 01', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('liquidacionId')));",
+            "pm.test('marcada como repetida', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idemKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-07\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 1,\n  \"eventoId\": \"EV-9001\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "03 Misma llave con otro cuerpo -> 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('422', () => pm.response.to.have.status(422));",
+            "pm.test('IDEMPOTENCY_KEY_REUSADA', () => pm.expect(pm.response.json().error).to.eql('IDEMPOTENCY_KEY_REUSADA'));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idemKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-07\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 2,\n  \"eventoId\": \"EV-9001\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "04 Cuota moderadora cotizante AF-08",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "const r = pm.response.json();",
+            "pm.test('CUOTA_MODERADORA 4700', () => { pm.expect(r.tipoCobro).to.eql('CUOTA_MODERADORA'); pm.expect(r.valorCobro).to.eql(4700); });",
+            "pm.test('PENDIENTE de pago', () => pm.expect(r.estadoPago).to.eql('PENDIENTE'));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-08\",\n  \"codigoServicio\": \"890201\",\n  \"cantidad\": 1,\n  \"eventoId\": \"EV-9002\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"Z00.0\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "05 Beneficiaria de cotizante suspendido AF-05 -> RECHAZADA",
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "const r = pm.response.json();",
+            "pm.test('RECHAZADA SIN_COBERTURA', () => { pm.expect(r.estado).to.eql('RECHAZADA'); pm.expect(r.motivoRechazo).to.eql('SIN_COBERTURA'); });",
+            "pm.test('NO_APLICA', () => pm.expect(r.estadoPago).to.eql('NO_APLICA'));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-05\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 1,\n  \"eventoId\": \"EV-9003\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "06 Afiliado inexistente -> 404",
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('404', () => pm.response.to.have.status(404));",
+          "pm.test('AFILIADO_NO_ENCONTRADO', () => pm.expect(pm.response.json().error).to.eql('AFILIADO_NO_ENCONTRADO'));"
+        ] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-99\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 1,\n  \"eventoId\": \"EV-9004\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "07 Cantidad fuera de rango -> 400",
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('400', () => pm.response.to.have.status(400));",
+          "pm.test('error de cantidad', () => pm.expect(pm.response.json().errores.join(' ')).to.include('cantidad'));"
+        ] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"afiliadoId\": \"AF-07\",\n  \"codigoServicio\": \"903841\",\n  \"cantidad\": 31,\n  \"eventoId\": \"EV-9005\",\n  \"fechaServicio\": \"2026-12-10\",\n  \"codigoIps\": \"IPS-0231\",\n  \"diagnosticoCie10\": \"E78.5\"\n}" },
+        "url": "{{baseUrl}}/liquidaciones"
+      }
+    },
+    {
+      "name": "08 Sin token -> 401",
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('401', () => pm.response.to.have.status(401));"
+        ] } }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/liquidaciones/LQ-0003"
+      }
+    },
+    {
+      "name": "09 Consultar LQ-0003 (semilla)",
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('200', () => pm.response.to.have.status(200));",
+          "const r = pm.response.json();",
+          "pm.test('copago 1.107.200 PAGADO', () => { pm.expect(r.valorCobro).to.eql(1107200); pm.expect(r.estadoPago).to.eql('PAGADO'); });",
+          "pm.test('referencia como texto', () => pm.expect(r.cupon.referencia).to.eql('410020176630'));"
+        ] } }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [ { "key": "Authorization", "value": "Bearer {{token}}" } ],
+        "url": "{{baseUrl}}/liquidaciones/LQ-0003"
+      }
+    },
+    {
+      "name": "10 Notificacion SRE VENCIDO sobre cupon PAGADO -> IGNORADA",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "// Firma del contrato: HMAC-SHA256 hex de X-Sre-Fecha + cuerpo exacto, con el secreto compartido.",
+            "const fecha = new Date().toISOString();",
+            "const cuerpo = pm.request.body.raw;",
+            "const firma = CryptoJS.HmacSHA256(fecha + cuerpo, pm.collectionVariables.get('sreSecreto')).toString(CryptoJS.enc.Hex);",
+            "pm.request.headers.upsert({ key: 'X-Sre-Fecha', value: fecha });",
+            "pm.request.headers.upsert({ key: 'X-Sre-Firma', value: firma });"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('IGNORADA: un cupon PAGADO no cambia', () => pm.expect(pm.response.json().resultado).to.eql('IGNORADA'));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\"notificacionId\":\"N-0001\",\"cuponId\":\"C-1\",\"referencia\":410020176630,\"estado\":\"VENCIDO\",\"fechaEvento\":\"2026-11-17T06:51:37-05:00\",\"valorPagado\":0,\"numeroDocumento\":\"1022334455\",\"nombrePagador\":\"Martin Gil Romero\",\"concepto\":\"Pago compartido\"}" },
+        "url": "{{baseUrl}}/recaudo/notificaciones"
+      }
+    },
+    {
+      "name": "11 Notificacion SRE con firma invalida -> 401",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.request.headers.upsert({ key: 'X-Sre-Fecha', value: new Date().toISOString() });",
+            "pm.request.headers.upsert({ key: 'X-Sre-Firma', value: '0'.repeat(64) });"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('401', () => pm.response.to.have.status(401));"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": { "mode": "raw", "raw": "{\"notificacionId\":\"N-0002\",\"referencia\":\"410020176630\",\"estado\":\"PAGADO\"}" },
+        "url": "{{baseUrl}}/recaudo/notificaciones"
+      }
+    }
+  ]
+}
