@@ -13,22 +13,22 @@
     nullok="false"
     typelist="TipoDocumentoAfiliado_Ext"/>
   <column
-    desc="Numero de documento. Dato sensible (Ley 1581): nunca se registra en logs"
+    desc="Numero de documento CIFRADO (AES-CBC + HMAC, ver CifradorCampos). Dato sensible (Ley 1581)"
     name="NumeroDocumento"
     nullok="false"
     type="varchar">
     <columnParam
       name="size"
-      value="20"/>
+      value="200"/>
   </column>
   <column
-    desc="Nombre completo. Dato personal: nunca se registra en logs"
+    desc="Nombre completo CIFRADO (ver CifradorCampos). Dato personal"
     name="Nombre"
     nullok="false"
     type="varchar">
     <columnParam
       name="size"
-      value="100"/>
+      value="300"/>
   </column>
   <typekey
     name="Tipo"

@@ -98,6 +98,16 @@
       name="size"
       value="64"/>
   </column>
+  <column
+    desc="Intentos de emision del cupon en el SRE"
+    name="IntentosEmision"
+    nullok="true"
+    type="integer"/>
+  <column
+    desc="Cuando reintentar la emision (nulo: no hay emision pendiente)"
+    name="ProximoIntentoEmision"
+    nullok="true"
+    type="datetime"/>
   <index
     desc="Busqueda de notificaciones SRE por referencia (texto, nunca numero)"
     name="liq_ref_ux"
@@ -138,5 +148,13 @@
     <indexcol
       keyposition="2"
       name="EventoId"/>
+  </index>
+  <index
+    desc="Reintentos: liquidaciones con emision pendiente y vencida"
+    name="liq_pend_ix"
+    unique="false">
+    <indexcol
+      keyposition="1"
+      name="ProximoIntentoEmision"/>
   </index>
 </entity>
