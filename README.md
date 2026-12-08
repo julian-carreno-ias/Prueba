@@ -43,6 +43,26 @@ Variables de entorno (secretos; el script define valores solo para desarrollo lo
 | `PC_TOKEN_PORTAL` | Token de servicio del portal de IPS (`Authorization: Bearer ...`) |
 | `PC_SRE_SECRETO_NOTIFICACIONES` | Secreto HMAC-SHA256 de las notificaciones del SRE |
 | `PC_SRE_TOLERANCIA_FIRMA_S` | Desfase máximo aceptado en `X-Sre-Fecha` (por defecto 300 s) |
+| `PC_LLAVE_CIFRADO` | Llave (mín. 16 caracteres) para cifrar documento y nombre en la base |
+| `PC_SRE_URL` | URL base del SRE (por defecto `http://localhost:8090/sre/v2`) |
+| `PC_SRE_API_KEY` | API key enviada en `X-Api-Key` al SRE |
+| `PC_SRE_TIMEOUT_MS` | Tiempo máximo de respuesta del SRE (por defecto 400 ms) |
+| `PC_SRE_TASA_POR_INSTANCIA` | Solicitudes/s al SRE por instancia (por defecto 3) |
+
+`iniciar-servicio.ps1` define valores de desarrollo para las que falten.
+
+### Simulador del SRE y prueba de carga (Node, sin dependencias)
+
+```powershell
+npm run sre      # SRE simulado en http://localhost:8090/sre/v2
+# Variables: SRE_LATENCIA_MS, SRE_PROB_503, SRE_PROB_503_DESPUES, SRE_PROB_DUPLICADA, SRE_DESORDEN=1
+# Control: POST http://localhost:8090/control/pagar?referencia=410...  (o /control/vencer)
+#          POST http://localhost:8090/control/mantenimiento?activo=1   (activo=0 envía la ráfaga acumulada)
+npm run carga    # 300 sol/min durante 60 s contra POST /liquidaciones; resultado en resultado/
+```
+
+Documentos: [DECISIONES.md](DECISIONES.md), [INCIDENTE.md](INCIDENTE.md), [RIESGOS.md](RIESGOS.md),
+[GUIA-EXTENSION.md](GUIA-EXTENSION.md).
 
 ## Endpoints
 

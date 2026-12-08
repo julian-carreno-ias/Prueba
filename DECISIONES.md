@@ -1,5 +1,5 @@
 # Registro de decisiones — DS-BE-20261119-qk2n
-Inicio: 14:00 · Fin de la Parte 1: 15:10 · Fin: <hora>
+Inicio: 14:00 · Fin de la Parte 1: 15:10 · Fin: 15:48
 
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
@@ -174,10 +174,75 @@ Inicio: 14:00 · Fin de la Parte 1: 15:10 · Fin: <hora>
 - **Consecuencias y trade-offs:** `extensions.properties` (versión del modelo) no queda versionado.
 - **Dónde se ve:** `.gitignore`.
 
+## Decisiones de la Parte 2 (integración con el SRE)
+
+### D-18 Guardar primero y llamar al SRE después, con referencia fija
+- **Tema:** integración / idempotencia
+- **Contexto:** el SRE puede responder 503 después de haber emitido (sección 4.2) y el portal reintenta; INC-9127 fue un cupón duplicado.
+- **Alternativas consideradas:** (a) Llamar al SRE y guardar después: si falla el guardado queda un cupón huérfano. (b) Transacción que incluye la llamada: retiene conexiones de BD durante la latencia del SRE (causa del incidente). (c) Guardar la liquidación con su referencia (secuencia `"41"` + 10 dígitos) y luego llamar.
+- **Decisión:** (c). 201 y 409 se tratan como emitido; 503 o corte por tiempo deja PENDIENTE con reintento; 400/422 deja PENDIENTE sin reintento automático.
+- **Por qué:** la referencia es la llave de idempotencia frente al SRE: todo reintento usa la misma y nunca hay dos cupones.
+- **Consecuencias y trade-offs:** `POST /liquidaciones` puede responder con `estadoPago=PENDIENTE` y sin cupón; el portal consulta después con `GET`.
+- **Dónde se ve:** `servicio/LiquidacionService.gs`, `servicio/EmisorCupones.gs`, `EmisorCuponesTest`.
+
+### D-19 Tiempo máximo de 400 ms y limitador de 3 sol/s por instancia
+- **Tema:** resiliencia
+- **Contexto:** el SRE admite 10 sol/s de Ceiba Salud; hay 3 instancias; el portal espera respuesta rápida.
+- **Alternativas consideradas:** (a) Sin límite: se supera el cupo del SRE en pico. (b) Limitador distribuido (BD o caché compartida): más preciso, más piezas. (c) Cubeta de fichas local de 3/s (9/s en total).
+- **Decisión:** (c), configurable con `PC_SRE_TASA_POR_INSTANCIA` y `PC_SRE_TIMEOUT_MS`.
+- **Por qué:** simple y sin dependencias; lo que no cabe queda para el reintento en segundo plano.
+- **Consecuencias y trade-offs:** si se escala a más instancias hay que bajar la tasa por instancia (RIESGOS R5).
+- **Dónde se ve:** `integracion/LimitadorTasa.gs`, `integracion/SreHttpClient.gs`.
+
+### D-20 Reintento en segundo plano con un plugin de arranque
+- **Tema:** resiliencia
+- **Contexto:** las emisiones PENDIENTES deben completarse aunque el portal no reintente o la instancia se reinicie.
+- **Alternativas consideradas:** (a) Proceso batch de Guidewire (requiere typelist `BatchProcessType` y programación en `scheduler-config`). (b) Cola de mensajería de Guidewire (destino nuevo). (c) `IStartablePlugin` con un hilo cada 10 s que reserva lotes en la BD.
+- **Decisión:** (c) con espera exponencial (15 s → 10 min) y reserva de la fila (+120 s) para que dos instancias no la tomen a la vez.
+- **Por qué:** menos configuración de plataforma para el tiempo disponible; la referencia fija hace inofensivo un doble intento (409).
+- **Consecuencias y trade-offs:** no aparece en la consola de procesos batch de Guidewire.
+- **Dónde se ve:** `integracion/ReintentoCuponesPlugin.gs`, `config/plugin/registry/PagosCompartidosReintentoPlugin.gwp`.
+
+### D-21 Minimización de datos hacia el SRE
+- **Tema:** seguridad / Ley 1581
+- **Contexto:** el concepto del cupón se imprime en el extracto bancario; antes exponía el servicio prestado.
+- **Alternativas consideradas:** (a) Concepto con el nombre del servicio. (b) Concepto genérico `"Pago compartido LQ-xxxx"`.
+- **Decisión:** (b). Al SRE solo viajan referencia, documento, nombre (máx. 60), valor, fecha límite y concepto (máx. 30). Nunca servicio, diagnóstico ni evento.
+- **Por qué:** el banco no necesita saber qué servicio se prestó.
+- **Dónde se ve:** `dominio/ReglasCupon.gs`, `integracion/SolicitudCupon.gs`, `ContratoSreTest`.
+
+### D-22 Cifrado de documento y nombre en reposo
+- **Tema:** seguridad
+- **Contexto:** el número de documento y el nombre son datos personales; el diagnóstico ya no se guarda (se valida y se descarta).
+- **Alternativas consideradas:** (a) Cifrado de la base (TDE): protege el disco pero no las consultas ni los respaldos exportados. (b) Cifrado de campo en la aplicación. (c) AES-GCM: no disponible en el proveedor de Java 1.7.
+- **Decisión:** (b) con AES-128-CBC + HMAC-SHA256 (cifrar y luego autenticar), formato `v1:` + base64, llave en `PC_LLAVE_CIFRADO`; valores sin prefijo se leen como texto plano (filas anteriores).
+- **Por qué:** protege contra lectura directa de tablas y respaldos; el prefijo versionado permite rotar la llave.
+- **Consecuencias y trade-offs:** no se puede buscar por número de documento en SQL (hoy no se necesita; si se necesitara, agregar un hash con llave como índice ciego).
+- **Dónde se ve:** `seguridad/CifradorCampos.gs`, `RepositorioGuidewireTest.testDocumentoYNombreSeGuardanCifrados`.
+
+### D-23 Prueba de contrato con un SRE falso por HTTP real
+- **Tema:** pruebas
+- **Contexto:** el enunciado pide una prueba de contrato en los dos sentidos.
+- **Alternativas consideradas:** (a) Pact u otra herramienta: no disponible en el build Ant/Java 1.7. (b) `com.sun.net.httpserver` dentro de la prueba, y notificaciones firmadas calculando la firma en la prueba sin usar nuestro código.
+- **Decisión:** (b).
+- **Dónde se ve:** `gtest/.../integracion/ContratoSreTest.gs`; el simulador manual está en `pruebas/sre-simulador/simulador.js`.
+
+## Decisiones de la Parte 3
+### D-24 Prueba de carga con un script de Node sin dependencias
+- **Contexto:** no se pueden instalar herramientas (k6, JMeter) en el equipo.
+- **Decisión:** `pruebas/carga/carga.js`, 300 sol/min durante 60 s contra `POST /liquidaciones` (el endpoint más exigido); escribe p50/p95/p99 en `resultado/`.
+
+## Pendientes (no alcanzó el tiempo)
+- Ejecutar la prueba de carga y registrar el resultado en `resultado/` (el script está listo: `npm run carga` con el servicio y `npm run sre` arriba).
+- Probar de punta a punta con el simulador del SRE y el servidor reiniciado (el modelo cambió: puede requerir `ant dev-dropdb`).
+- Guardar los `notificacionId` procesados para rechazar repeticiones (hoy son idempotentes por estado, RIESGOS R9).
+- Alarma y bandeja de revisión para liquidaciones rechazadas por el SRE (400/422) (RIESGOS R10).
+- Proceso de rotación de la llave de cifrado (RIESGOS R7).
+- Pool de conexiones separado para notificaciones (recomendación de INCIDENTE.md; es configuración de servidor).
+
 ## Lo que dejé fuera y por qué
-- Integración con el SRE, cupones y prueba de contrato: Parte 2.
 - Pruebas automatizadas de los servlets: se prueban a mano con Postman (`postman/`, ver README).
-- Anulación de liquidaciones: el enunciado pide solo la guía (Parte 3).
+- Anulación de liquidaciones: el enunciado pide solo la guía (`GUIA-EXTENSION.md`).
 
 ## Si tuviera más tiempo
 - Pruebas de integración con base H2 (`@RunLevel(MULTIUSER)`) para los topes concurrentes.
@@ -186,4 +251,5 @@ Inicio: 14:00 · Fin de la Parte 1: 15:10 · Fin: <hora>
 ## Qué probé y qué no
 - Probado (unitario): todas las reglas de la sección 4.3 con los casos de la 4.1, idempotencia, máquina de estados de pago, validación del cuerpo, lectura de la referencia, firma HMAC y token.
 - Probado (integración, base H2 con `@RunLevel(MULTIUSER)`): `RepositorioGuidewireTest` lee la semilla, liquida y guarda con secuencia y topes reales, repite con la misma llave y aplica una notificación. Detectó el límite de 26 caracteres del nombre de secuencia.
+- Probado (Parte 2): emisión con SRE falso (201, 409, 503, 400/422, sin cupo del limitador, notificación que llega antes de la respuesta), cifrado de campos, reglas del cupón, limitador y contrato HTTP con el SRE.
 - No probado automáticamente: los servlets (HTTP); se prueban a mano según el README.
