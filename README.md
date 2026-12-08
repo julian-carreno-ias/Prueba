@@ -1,4 +1,82 @@
-# ** Guía rápida para configurar Contact Manager**  #
+# Servicio de pagos compartidos — Ceiba Salud EPS
+
+Prueba técnica DS-BE-20261119-qk2n. Servicio que liquida la cuota moderadora o el copago de cada
+solicitud de las IPS, construido en **Gosu** dentro de **Guidewire ContactManager** (este proyecto).
+
+- Código: [configuration/gsrc/sura/ab/pagoscompartidos/](configuration/gsrc/sura/ab/pagoscompartidos/)
+- Pruebas: [configuration/gtest/sura/ab/pagoscompartidos/](configuration/gtest/sura/ab/pagoscompartidos/)
+- Modelo de datos: `Afiliado_Ext`, `ServicioSalud_Ext`, `Liquidacion_Ext` en
+  [configuration/config/extensions/entity/](configuration/config/extensions/entity/)
+- Decisiones y supuestos: [DECISIONES.md](DECISIONES.md)
+
+## Requisitos
+
+Entorno de ContactManager de la sección [Instalación del entorno](#instalación-del-entorno):
+JDK 1.7, Ant 1.8.2 y `JAVA_HOME` / `ANT_HOME` configurados. No hace falta una base de datos
+externa: el modo desarrollo y las pruebas usan H2.
+
+## Probar (un solo comando)
+
+```powershell
+.\ejecutar-pruebas.ps1
+```
+
+Ejecuta `ant sura.run-unit-tests -Dgunit.test.packages=sura.ab.pagoscompartidos` (solo las pruebas
+del reto). Las pruebas corren con `@RunLevel(NONE)`: no necesitan servidor ni base de datos.
+Resultado: consola, `C:\tmp\gwlogs\ContactManagerTrainingApp\run-unit-tests.log` y los XML de JUnit
+en `..\build\reports\unitarias\raw`.
+
+## Ejecutar
+
+```powershell
+.\iniciar-servicio.ps1
+```
+
+Levanta el servidor de desarrollo (`ant dev-start`). Al arrancar, el plugin
+`PagosCompartidosSemillaPlugin` carga los datos de la sección 4.1 si la tabla de afiliados está
+vacía. Base URL: `http://localhost:8280/ab/service`.
+
+Variables de entorno (secretos; el script define valores solo para desarrollo local si no existen):
+
+| Variable | Uso |
+|---|---|
+| `PC_TOKEN_PORTAL` | Token de servicio del portal de IPS (`Authorization: Bearer ...`) |
+| `PC_SRE_SECRETO_NOTIFICACIONES` | Secreto HMAC-SHA256 de las notificaciones del SRE |
+| `PC_SRE_TOLERANCIA_FIRMA_S` | Desfase máximo aceptado en `X-Sre-Fecha` (por defecto 300 s) |
+
+## Endpoints
+
+| Método y ruta | Auth | Respuestas |
+|---|---|---|
+| `POST /liquidaciones` | Bearer + `Idempotency-Key` (UUID) | 201, 400, 401, 404, 422 (llave reusada con otro cuerpo) |
+| `GET /liquidaciones/{id}` | Bearer | 200, 401, 404 |
+| `POST /recaudo/notificaciones` | Firma `X-Sre-Fecha` + `X-Sre-Firma` | 200, 400, 401 |
+
+**Postman sin iniciar sesión:** pegar en la barra de URL los curl de
+[postman/curl-pagos-compartidos.md](postman/curl-pagos-compartidos.md).
+
+**Postman con sesión:** importar [postman/pagos-compartidos.postman_collection.json](postman/pagos-compartidos.postman_collection.json)
+y ejecutarla en orden (*Run collection*). Cada petición trae sus verificaciones; las notificaciones
+del SRE se firman solas con un script previo a la petición.
+
+Ejemplos (PowerShell, con el servidor arriba):
+
+```powershell
+$h = @{ Authorization = "Bearer token-portal-local"; "Idempotency-Key" = [guid]::NewGuid().ToString() }
+$body = '{"afiliadoId":"AF-07","codigoServicio":"903841","cantidad":1,"eventoId":"EV-9001","fechaServicio":"2026-12-10","codigoIps":"IPS-0231","diagnosticoCie10":"E78.5"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8280/ab/service/liquidaciones -Headers $h -Body $body -ContentType "application/json"
+# -> valorCobro 1000: AF-07 ya lleva 654.000 de copagos en 2026 y el tope anual del rango A es 655.000
+
+Invoke-RestMethod -Uri http://localhost:8280/ab/service/liquidaciones/LQ-0003 -Headers @{ Authorization = "Bearer token-portal-local" }
+
+.\notificacion-sre.ps1 -Referencia 410020176630 -Estado VENCIDO
+# -> {"resultado":"IGNORADA"}: LQ-0003 está PAGADO y un cupón pagado no cambia de estado
+```
+
+---
+
+## Instalación del entorno
+
 
 1. Descargar Software
 1. Configurar Variables de entorno
