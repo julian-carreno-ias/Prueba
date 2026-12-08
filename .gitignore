@@ -16,5 +16,24 @@
 !/pruebas/**
 !/resultado/**
 
-# Excluir explicitamente configuration
-/configuration/
+# Reto pagos compartidos: solo los archivos propios dentro de configuration
+!/configuration/gsrc/sura/ab/pagoscompartidos/**
+!/configuration/gtest/sura/ab/pagoscompartidos/**
+!/configuration/config/extensions/entity/Afiliado_Ext.eti
+!/configuration/config/extensions/entity/ServicioSalud_Ext.eti
+!/configuration/config/extensions/entity/Liquidacion_Ext.eti
+!/configuration/config/extensions/typelist/TipoServicio_Ext.tti
+!/configuration/config/extensions/typelist/TipoAfiliado_Ext.tti
+!/configuration/config/extensions/typelist/EstadoAfiliado_Ext.tti
+!/configuration/config/extensions/typelist/RangoSalarial_Ext.tti
+!/configuration/config/extensions/typelist/EstadoLiquidacion_Ext.tti
+!/configuration/config/extensions/typelist/TipoCobro_Ext.tti
+!/configuration/config/extensions/typelist/EstadoPago_Ext.tti
+!/configuration/config/extensions/typelist/MotivoRechazo_Ext.tti
+!/configuration/config/extensions/typelist/TipoDocumentoAfiliado_Ext.tti
+!/configuration/config/plugin/registry/PagosCompartidosSemillaPlugin.gwp
+!/configuration/config/servlet/servlets.xml
+
+# Nunca versionar artefactos de compilacion
+/configuration/out/
+/configuration/target/
