@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><servlets xmlns="http://guidewire.com/servlet">
+  <!--  <servlet class="gw.xml.ws.Wsdl2GosuTestServlet"/> -->
+  <!-- Servlet used by system_tools -->
+  <servlet class="gw.database.DBInfoDownloadServlet"/>
+  <servlet class="gw.database.LoadInfoDownloadServlet"/>
+  <!-- Servlet for previewing zip reports -->
+  <servlet class="gw.database.ReportViewServlet"/>
+  <!-- Servlet for delegating SSO and authentication requests to gw.plugin.security.AuthenticationServicePlugin -->
+  <servlet class="gw.servlet.CustomAuthServlet"/>
+  <!-- Servlet for WS Mocks request/response handling -->
+  <servlet class="sura.suite.gw.tester.WebserviceServlet"/>
+
+  <servlet class="edge.servlet.JsonRpcServlet"/>
+
+  <!-- Reto pagos compartidos -->
+  <servlet class="sura.ab.pagoscompartidos.api.LiquidacionesServlet"/>
+  <servlet class="sura.ab.pagoscompartidos.api.NotificacionesSreServlet"/>
+</servlets>
